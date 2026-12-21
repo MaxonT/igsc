@@ -1,0 +1,25 @@
+name: IGSC Meson consumer
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cli: ['true', 'false']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y meson ninja-build pkg-config libudev-dev
+      - run: meson setup builddir -Denable_cli=${{ matrix.cli }}
+      - run: meson test -C builddir --print-errorlogs
+      - run: meson compile -C builddir
+      - name: Compile installed consumer
+        shell: bash
+        run: |
+          root=$(mktemp -d)
+          meson install -C builddir --destdir "$root" --no-rebuild
+          pc=$(find "$root" -name igsc.pc -print -quit)
+          export PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$(dirname "$pc")" PKG_CONFIG_SYSROOT_DIR="$root"
+          printf '%s\n' '#include <stddef.h>' '#include <igsc_lib.h>' 'int main(void) { return igsc_device_init_by_device(NULL, NULL); }' > "$root/consumer.c"
+          cc "$root/consumer.c" $(pkg-config --cflags --libs igsc) -o "$root/consumer"
