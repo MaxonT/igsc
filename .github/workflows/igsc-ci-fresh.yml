@@ -1,0 +1,16 @@
+name: IGSC Meson consumer
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cli: ['true', 'false']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y meson ninja-build pkg-config libudev-dev
+      - run: meson setup builddir -Denable_cli=${{ matrix.cli }}
+      - run: meson test -C builddir --print-errorlogs
+      - run: meson compile -C builddir

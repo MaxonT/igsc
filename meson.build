@@ -101,8 +101,15 @@ inc_dirs = include_directories('include', '.')
 
 subdir('lib')
 
+install_targets = [igsc_shared, igsc_static]
+
 if get_option('enable_cli')
   subdir('src')
+  install_targets += [igsc_cli]
 endif
+
+test('pkg-config installed consumer', find_program('python3'),
+  args : [files('tests/pkgconfig_test.py'), meson.project_build_root(), cc.cmd_array()],
+  depends : install_targets)
 
 subdir('doc')
