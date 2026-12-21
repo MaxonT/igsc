@@ -1,0 +1,13 @@
+name: IGSC Meson consumer
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y meson ninja-build pkg-config libudev-dev
+      - run: meson setup builddir
+      - run: meson compile -C builddir
+      - run: meson test -C builddir --print-errorlogs
