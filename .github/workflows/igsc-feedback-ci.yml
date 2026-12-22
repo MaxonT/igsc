@@ -1,0 +1,39 @@
+name: IGSC feedback validation
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cli: ['true', 'false']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y meson ninja-build pkg-config libudev-dev
+      - name: Confirm regression test fails without metadata
+        shell: bash
+        run: |
+          cp lib/meson.build /tmp/igsc-lib-meson.build
+          sed -i '/pkgconfig.generate(igsc_shared/d' lib/meson.build
+          meson setup before -Denable_cli=${{ matrix.cli }}
+          meson test -C before --list | grep 'pkg-config metadata'
+          if meson test -C before --no-rebuild --print-errorlogs; then
+            echo 'Regression test unexpectedly passed without metadata' >&2
+            exit 1
+          fi
+          cp /tmp/igsc-lib-meson.build lib/meson.build
+      - run: meson setup builddir -Denable_cli=${{ matrix.cli }}
+      - run: meson test -C builddir --list | grep 'pkg-config metadata'
+      - run: meson test -C builddir --print-errorlogs
+      - run: meson compile -C builddir
+      - name: Compile installed consumer
+        shell: bash
+        run: |
+          root=$(mktemp -d)
+          meson install -C builddir --destdir "$root" --no-rebuild
+          pc=$(find "$root" -name igsc.pc -print -quit)
+          test -n "$pc"
+          export PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$(dirname "$pc")" PKG_CONFIG_SYSROOT_DIR="$root"
+          printf '%s\n' '#include <stddef.h>' '#include <igsc_lib.h>' 'int main(void) { return igsc_device_init_by_device(NULL, NULL); }' > "$root/consumer.c"
+          cc "$root/consumer.c" $(pkg-config --cflags --libs igsc) -o "$root/consumer"
